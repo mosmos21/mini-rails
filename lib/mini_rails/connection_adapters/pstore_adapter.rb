@@ -44,6 +44,15 @@ module MiniRails
         end
       end
 
+      def select_all(statement)
+        @store.transaction(true) do
+          table = find_table(statement.relation.to_s)
+          conditions = statement.wheres.map { build_condition(it) }
+
+          table.values.select { |row| conditions.all? { it.call(row) } }
+        end
+      end
+
       private
 
       def find_table(name)
@@ -52,6 +61,15 @@ module MiniRails
         end
 
         @store[name]
+      end
+
+      def build_condition(node)
+        case node
+        when Arel::Nodes::Equality
+          -> (row) { row[node.left] == node.right }
+        else
+          raise StatementInvalid, "Unsupported node: #{node.class}"
+        end
       end
     end
   end
