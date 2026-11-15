@@ -1,7 +1,13 @@
 # frozen_string_literal: true
 
+require "forwardable"
+
 module MiniRails
   class Model
+    extend SingleForwardable
+
+    def_delegators :all, :find, :where, :count, :first, :each, :map
+
     def self.table_name
       name.underscore.pluralize
     end
@@ -38,6 +44,10 @@ module MiniRails
       end
 
       @attribute_methods_generated = true
+    end
+
+    def self.all
+      Relation.new(self)
     end
 
     def self.create(attributes = {})
