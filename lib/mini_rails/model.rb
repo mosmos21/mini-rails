@@ -17,5 +17,55 @@ module MiniRails
     def self.columns
       @columns ||= connection.columns(table_name)
     end
+
+    def self.define_attribute_methods
+      return if @attribute_methods_generated
+
+      columns.each do |column|
+        define_method(column.name) do
+          @attributes[column.name]
+        end
+
+        define_method("#{column.name}=") do |value|
+          @attributes[column.name] = column.cast(value)
+        end
+
+        if column.type == :boolean
+          define_method("#{column.name}?") do
+            !!@attributes[column.name]
+          end
+        end
+      end
+
+      @attribute_methods_generated = true
+    end
+
+    def initialize(attributes = {})
+      init_with_attributes(attributes, true)
+    end
+
+    def init_with_attributes(attributes = {}, new_record = false)
+      self.class.define_attribute_methods
+
+      @new_record = new_record
+      @attributes = self.class.columns.to_h { [it.name, nil] }
+      assign_attributes(attributes)
+
+      self
+    end
+
+    def assign_attributes(attributes)
+      attributes.each do |name, value|
+        unless respond_to?("#{name}=")
+          raise UnknownAttributeError, "unknown attribute '#{name}' for #{self.class.name}"
+        end
+
+        public_send("#{name}=", value)
+      end
+    end
+
+    def attributes
+      self.class.columns.to_h { [it.name.to_sym, public_send(it.name)] }
+    end
   end
 end
