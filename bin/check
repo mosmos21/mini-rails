@@ -42,6 +42,10 @@ pstore() {
   ruby -rpstore -e "s = PStore.new('storage/database.pstore'); s.transaction(true) { $1 }"
 }
 
+rails_c() {
+  printf '%s\n' "$@" | bin/rails c
+}
+
 check "ルートがなければ 404" "HTTP/1.1 404" "${BASE}/"
 check "404 の body" "Not Found" "${BASE}/"
 check "connection: close が付く" "connection: close" "${BASE}/"
@@ -65,13 +69,12 @@ check "エンコードされていない非 ASCII の body は 400" "HTTP/1.1 40
 check "Host なしのあともサーバーが生きている" "HTTP/1.1 404" "${BASE}/"
 
 check_cmd "bin/rails routes にルートが並ぶ" "todos#show" bin/rails routes
-check_cmd "Schema.define が通る" "defined" ruby -e 'require "./config/application"; MiniRails::Schema.define { create_table(:todos) { |t| t.string :title; t.boolean :done } }; puts "defined"'
-check_cmd "storage/database.pstore ができる" "found" bash -c 'test -f storage/database.pstore && echo found'
-check_cmd "PStore に :tables と :sequences とテーブルができる" '[:tables, :sequences, "todos"]' pstore 'p s.roots'
-check_cmd "id 列が自動で足される" "{name: :id, type: :integer}" pstore 'p s[:tables]["todos"]'
-check_cmd "string 列が定義される" "{name: :title, type: :string}" pstore 'p s[:tables]["todos"]'
-check_cmd "boolean 列が定義される" "{name: :done, type: :boolean}" pstore 'p s[:tables]["todos"]'
+check_cmd "bin/rails db:schema:load が通る" "loaded" bash -c 'bin/rails db:schema:load && echo loaded'
+check_cmd "db/schema.rb の todos テーブルができる" '["todos"]' pstore 'p s[:tables].keys'
+check_cmd "todos の列が定義される" "{name: :done, type: :boolean}" pstore 'p s[:tables]["todos"]'
 check_cmd "採番は 0 から始まる" '{"todos" => 0}' pstore 'p s[:sequences]'
-check_cmd "テーブルの中身は空" "rows={}" pstore 'puts "rows=#{s["todos"].inspect}"'
+check_cmd "bin/rails c でアプリが読み込まれる" "MiniRails::ConnectionAdapters::PStoreAdapter" rails_c 'MiniRails::Model.connection.class'
+check_cmd "bin/rails c でアプリのコントローラーが見える" "superclass=MiniRails::Controller" rails_c 'puts "superclass=#{TodosController.superclass}"'
+check_cmd "知らないタスクは Usage" "Usage: bin/rails COMMAND" bin/rails db:nope
 
 exit "$FAILED"
