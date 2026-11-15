@@ -21,6 +21,38 @@ module MiniRails
           @store[name] = {}
         end
       end
+
+      def columns(table_name)
+        @store.transaction(true) do
+          name = table_name.to_s
+          find_table(name)
+
+          @store[:tables][name].map { Column.new(**it) }
+        end
+      end
+
+      def insert(statement)
+        @store.transaction do
+          name = statement.relation.to_s
+          table = find_table(name)
+          id = @store[:sequences][name] + 1
+
+          table[id] = statement.values.merge({ id: })
+          @store[:sequences][name] = id
+
+          id
+        end
+      end
+
+      private
+
+      def find_table(name)
+        if @store[:tables].nil? || @store[:tables][name].nil?
+          raise StatementInvalid, "Could not find table '#{name}'"
+        end
+
+        @store[name]
+      end
     end
   end
 end

@@ -76,5 +76,14 @@ check_cmd "採番は 0 から始まる" '{"todos" => 0}' pstore 'p s[:sequences]
 check_cmd "bin/rails c でアプリが読み込まれる" "MiniRails::ConnectionAdapters::PStoreAdapter" rails_c 'MiniRails::Model.connection.class'
 check_cmd "bin/rails c でアプリのコントローラーが見える" "superclass=MiniRails::Controller" rails_c 'puts "superclass=#{TodosController.superclass}"'
 check_cmd "知らないタスクは Usage" "Usage: bin/rails COMMAND" bin/rails db:nope
+check_cmd "columns で id 列が Column になる" "Column name=:id, type=:integer" rails_c 'p MiniRails::Model.connection.columns(:todos)'
+check_cmd "columns で schema の列が Column になる" "Column name=:done, type=:boolean" rails_c 'p MiniRails::Model.connection.columns(:todos)'
+check_cmd "insert は採番した id を返す" "id=1" rails_c 'N = MiniRails::Arel::Nodes' 'puts "id=#{MiniRails::Model.connection.insert(N::InsertStatement.new("todos", { title: "a", done: false }))}"'
+check_cmd "insert のたびに id が進む" "id=2" rails_c 'N = MiniRails::Arel::Nodes' 'puts "id=#{MiniRails::Model.connection.insert(N::InsertStatement.new("todos", { title: "b", done: true }))}"'
+check_cmd "行は id つきで保存される" '{title: "a", done: false, id: 1}' pstore 'p s["todos"]'
+check_cmd "採番の値が保存される" '{"todos" => 2}' pstore 'p s[:sequences]'
+check_cmd "存在しないテーブルへの insert は StatementInvalid" "MiniRails::StatementInvalid: Could not find table 'nope'" rails_c 'N = MiniRails::Arel::Nodes' 'begin; MiniRails::Model.connection.insert(N::InsertStatement.new("nope", {})); rescue => e; puts "#{e.class}: #{e.message}"; end'
+check_cmd "存在しないテーブルの columns も StatementInvalid" "MiniRails::StatementInvalid: Could not find table 'nope'" rails_c 'begin; MiniRails::Model.connection.columns(:nope); rescue => e; puts "#{e.class}: #{e.message}"; end'
+check_cmd "StatementInvalid は ModelError の子" "[MiniRails::StatementInvalid, MiniRails::ModelError, StandardError" rails_c 'p MiniRails::StatementInvalid.ancestors'
 
 exit "$FAILED"
