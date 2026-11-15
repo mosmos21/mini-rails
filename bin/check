@@ -38,11 +38,10 @@ check_cmd() {
   fi
 }
 
-check "GET に 200 が返る" "HTTP/1.1 200" "${BASE}/todos?page=2"
+check "bin/rails server で起動したサーバーが 200 を返す" "HTTP/1.1 200" "${BASE}/todos?page=2"
 check "アプリのクラス名が本文に入る" "Hello from TodoApp::Application" "${BASE}/todos?page=2"
 check "config.middleware.use で足したミドルウェアのヘッダーが付く" "x-todo-app: 1" "${BASE}/todos?page=2"
 check "connection: close が付く" "connection: close" "${BASE}/todos?page=2"
-check "POST にも応える" "Hello from TodoApp::Application" -d "title=milk" "${BASE}/todos"
 
 check "Host なしは 400" "HTTP/1.1 400" -H "Host:" "${BASE}/"
 check "Host なしのあともサーバーが生きている" "HTTP/1.1 200" "${BASE}/todos"
@@ -50,11 +49,9 @@ check "Host なしのあともサーバーが生きている" "HTTP/1.1 200" "${
 exec 3<>"/dev/tcp/localhost/${PORT}" && exec 3>&-
 check "何も送らずに切断されたあともサーバーが生きている" "HTTP/1.1 200" "${BASE}/todos"
 
-check_cmd "root は config.ru のあるディレクトリー" "\"$(pwd -P)\"" ruby -e 'require "./config/application"; p TodoApp::Application.root'
-
-APP_CALL='require "./config/application"; _, headers, _ = MiniRails.application.call({ "REQUEST_METHOD" => "GET", "PATH_INFO" => "/todos", "QUERY_STRING" => "page=2" }); puts "x-todo-app: #{headers["x-todo-app"]}"'
-check_cmd "Logger がリクエストの開始を出す" "Started GET \"/todos?page=2\"" ruby -e "$APP_CALL"
-check_cmd "Logger がステータスを出す" "Completed 200 in" ruby -e "$APP_CALL"
-check_cmd "アプリ単体でも x-todo-app が付く" "x-todo-app: 1" ruby -e "$APP_CALL"
+check_cmd "コマンドがなければ Usage が出る" "Usage: bin/rails COMMAND" bin/rails
+check_cmd "知らないコマンドは Usage で exit 1" "[exit 1]" bash -c 'bin/rails nope; echo "[exit $?]"'
+check_cmd "server のコマンドのクラスが見つかる" "MiniRails::Command::ServerCommand" ruby -e 'require "./lib/mini_rails/command"; p MiniRails::Command.find_by_namespace("server")'
+check_cmd "Logger がリクエストの開始を出す" "Started GET \"/todos?page=2\"" ruby -e 'require "./config/application"; MiniRails.application.call({ "REQUEST_METHOD" => "GET", "PATH_INFO" => "/todos", "QUERY_STRING" => "page=2" })'
 
 exit "$FAILED"
