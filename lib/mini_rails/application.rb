@@ -2,6 +2,7 @@
 
 require_relative "middleware/logger"
 require_relative "config"
+require_relative "routing/route_set"
 
 module MiniRails
   class Application
@@ -34,9 +35,13 @@ module MiniRails
       @config ||= Config.new
     end
 
+    def routes
+      @routes ||= Routing::RouteSet.new
+    end
+
     def initialize!
-      endpoint = ->(env) { [200, { "content-type" => "text/plain" }, ["Hello from #{self.class.name}"]] }
-      @app = self.class.config.middleware.build(endpoint)
+      load File.join(self.class.root, "config", "routes.rb")
+      @app = self.class.config.middleware.build(routes)
 
       @initialized = true
     end
