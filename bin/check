@@ -24,10 +24,11 @@ check() {
   fi
 }
 
-check "GET に 200 が返る" "HTTP/1.1 200" "${BASE}/todos?page=2"
-check "アプリが返した content-type が届く" "content-type: text/plain" "${BASE}/todos?page=2"
-check "サーバーが connection: close を付ける" "connection: close" "${BASE}/todos?page=2"
-check "PATH_INFO と QUERY_STRING が分かれて届く" "GET /todos page=2" "${BASE}/todos?page=2"
-check "POST の REQUEST_METHOD が届く" "POST /todos" -d "title=milk" "${BASE}/todos"
+check "GET に 200 が返る" "HTTP/1.1 200" "${BASE}/todos"
+check "本文にパスが入る" "Hello, /todos" "${BASE}/todos"
+check "config.ru の use で積んだミドルウェアのヘッダーが付く" "x-todo-app: 1" "${BASE}/todos"
+check "run に渡したアプリの content-type が届く" "content-type: text/plain" "${BASE}/todos"
+check "connection: close が付く" "connection: close" "${BASE}/todos"
+check "POST にもミドルウェアのヘッダーが付く" "x-todo-app: 1" -d "title=milk" "${BASE}/todos"
 
 exit "$FAILED"
