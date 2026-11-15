@@ -11,8 +11,12 @@
     <% end %>
 </ul>
 <% end %>
+<% if @todo.done? %>
+<p>完了済みの todo にはタスクを足せません</p>
+<% else %>
 <form method="post" action="/todos/<%= @todo.id %>/tasks">
     <input type="text" name="title">
     <button type="submit">追加</button>
 </form>
+<% end %>
 <p><a href="/todos">一覧に戻る</a></p>

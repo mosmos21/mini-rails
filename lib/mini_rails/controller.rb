@@ -7,6 +7,14 @@ module MiniRails
     class ActionNotFound < StandardError; end
     class BadRequest < StandardError; end
 
+    def self._process_action_callbacks
+      @process_action_callbacks ||= []
+    end
+
+    def self.before_action(name, only: nil)
+      _process_action_callbacks << [name, Array(only).map(&:to_s)]
+    end
+
     attr_reader :env, :params, :action_name
 
     def dispatch(action, env)
@@ -17,7 +25,8 @@ module MiniRails
       @action_name = action
       @params = build_params(env)
 
-      public_send(action)
+      run_callbacks
+      public_send(action) unless performed?
       render unless performed?
 
       @response.to_a
@@ -83,6 +92,15 @@ module MiniRails
       @response.status = status
       @response.headers["location"] = location
       @response.body = ""
+    end
+
+    def run_callbacks
+      self.class._process_action_callbacks.each do |name, only|
+        next unless only.empty? || only.include?(action_name)
+
+        send(name)
+        return if performed?
+      end
     end
 
     def performed?

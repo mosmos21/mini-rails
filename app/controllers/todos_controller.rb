@@ -1,16 +1,23 @@
 # frozen_string_literal: true
 
 class TodosController < MiniRails::Controller
+  before_action :set_todo, only: [:show]
+
   def index
     @todos = Todo.all
   end
 
   def show
-    @todo = Todo.find(params[:id])
   end
 
   def create
     Todo.create(title: params[:title], done: false)
     redirect_to "/todos"
+  end
+
+  private
+
+  def set_todo
+    @todo = Todo.find(params[:id])
   end
 end
