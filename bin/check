@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+set -u
+
+PORT="${PORT:-3000}"
+BASE="http://localhost:${PORT}"
+FAILED=0
+
+if ! lsof -iTCP:"$PORT" -sTCP:LISTEN >/dev/null 2>&1; then
+  echo "port ${PORT} でサーバーが起動していません"
+  exit 1
+fi
+
+check() {
+  local name="$1" expected="$2"
+  shift 2
+  local response
+  response="$(curl -s -i --max-time 3 "$@" | tr -d '\r')"
+  if printf '%s' "$response" | grep -qF -- "$expected"; then
+    echo "OK  ${name}"
+  else
+    echo "NG  ${name}（期待: ${expected}）"
+    printf '%s\n' "$response" | sed 's/^/    /'
+    FAILED=1
+  fi
+}
+
+check "GET に 200 が返る" "HTTP/1.1 200" "${BASE}/todos"
+check "本文にパスが入る" "Hello, /todos" "${BASE}/todos"
+check "connection: close が付く" "connection: close" "${BASE}/todos"
+check "body のある POST にも応える" "Hello, /todos" -d "title=milk" "${BASE}/todos"
+
+exit "$FAILED"
