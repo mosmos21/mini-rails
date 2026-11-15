@@ -10,6 +10,9 @@ require_relative "mini_rails/safe_buffer"
 require_relative "mini_rails/template"
 require_relative "mini_rails/controller"
 require_relative "mini_rails/response"
+require_relative "mini_rails/model"
+require_relative "mini_rails/connection_adapters/pstore_adapter"
+require_relative "mini_rails/schema"
 
 module MiniRails
   def self.application

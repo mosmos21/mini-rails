@@ -24,6 +24,24 @@ check() {
   fi
 }
 
+check_cmd() {
+  local name="$1" expected="$2"
+  shift 2
+  local output
+  output="$("$@" 2>&1)"
+  if printf '%s' "$output" | grep -qF -- "$expected"; then
+    echo "OK  ${name}"
+  else
+    echo "NG  ${name}（期待: ${expected}）"
+    printf '%s\n' "$output" | sed 's/^/    /'
+    FAILED=1
+  fi
+}
+
+pstore() {
+  ruby -rpstore -e "s = PStore.new('storage/database.pstore'); s.transaction(true) { $1 }"
+}
+
 check "ルートがなければ 404" "HTTP/1.1 404" "${BASE}/"
 check "404 の body" "Not Found" "${BASE}/"
 check "connection: close が付く" "connection: close" "${BASE}/"
@@ -45,5 +63,15 @@ check "メソッドが違えば 404" "HTTP/1.1 404" -X DELETE "${BASE}/todos"
 check "Host なしは 400" "HTTP/1.1 400" -H "Host:" "${BASE}/"
 check "エンコードされていない非 ASCII の body は 400" "HTTP/1.1 400" -d "title=テスト" "${BASE}/todos"
 check "Host なしのあともサーバーが生きている" "HTTP/1.1 404" "${BASE}/"
+
+check_cmd "bin/rails routes にルートが並ぶ" "todos#show" bin/rails routes
+check_cmd "Schema.define が通る" "defined" ruby -e 'require "./config/application"; MiniRails::Schema.define { create_table(:todos) { |t| t.string :title; t.boolean :done } }; puts "defined"'
+check_cmd "storage/database.pstore ができる" "found" bash -c 'test -f storage/database.pstore && echo found'
+check_cmd "PStore に :tables と :sequences とテーブルができる" '[:tables, :sequences, "todos"]' pstore 'p s.roots'
+check_cmd "id 列が自動で足される" "{name: :id, type: :integer}" pstore 'p s[:tables]["todos"]'
+check_cmd "string 列が定義される" "{name: :title, type: :string}" pstore 'p s[:tables]["todos"]'
+check_cmd "boolean 列が定義される" "{name: :done, type: :boolean}" pstore 'p s[:tables]["todos"]'
+check_cmd "採番は 0 から始まる" '{"todos" => 0}' pstore 'p s[:sequences]'
+check_cmd "テーブルの中身は空" "rows={}" pstore 'puts "rows=#{s["todos"].inspect}"'
 
 exit "$FAILED"
