@@ -1,5 +1,8 @@
 # frozen_string_literal: true
 
+require_relative "middleware/logger"
+require_relative "config"
+
 module MiniRails
   class Application
     class << self
@@ -27,8 +30,13 @@ module MiniRails
       @subclass || self
     end
 
+    def self.config
+      @config ||= Config.new
+    end
+
     def initialize!
-      @app = ->(env) { [200, { "content-type" => "text/plain" }, ["Hello from #{self.class.name}"]] }
+      endpoint = ->(env) { [200, { "content-type" => "text/plain" }, ["Hello from #{self.class.name}"]] }
+      @app = self.class.config.middleware.build(endpoint)
 
       @initialized = true
     end

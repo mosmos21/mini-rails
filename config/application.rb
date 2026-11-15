@@ -5,6 +5,7 @@ require_relative "../lib/middleware/x_todo_app_header"
 
 module TodoApp
   class Application < MiniRails::Application
+    config.middleware.use TodoApp::Middleware::XTodoAppHeader
   end
 end
 
