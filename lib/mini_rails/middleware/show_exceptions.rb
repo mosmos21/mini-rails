@@ -9,7 +9,7 @@ module MiniRails
 
       def call(env)
         @app.call(env)
-      rescue Routing::RouteSet::RoutingError
+      rescue Routing::RouteSet::RoutingError, Controller::ActionNotFound
         [404, { "content-type" => "text/plain; charset=utf-8" }, ["Not Found"]]
       end
     end

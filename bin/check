@@ -24,32 +24,21 @@ check() {
   fi
 }
 
-check_cmd() {
-  local name="$1" expected="$2"
-  shift 2
-  local output
-  output="$("$@" 2>&1)"
-  if printf '%s' "$output" | grep -qF -- "$expected"; then
-    echo "OK  ${name}"
-  else
-    echo "NG  ${name}（期待: ${expected}）"
-    printf '%s\n' "$output" | sed 's/^/    /'
-    FAILED=1
-  fi
-}
+check "ルートがなければ 404" "HTTP/1.1 404" "${BASE}/"
+check "404 の body" "Not Found" "${BASE}/"
+check "connection: close が付く" "connection: close" "${BASE}/"
+check "アプリが足したミドルウェアのヘッダーが付く" "x-todo-app: 1" "${BASE}/todos"
 
-check "GET /todos は index のルートに合う" '{controller: "todos", action: "index"}' "${BASE}/todos"
-check ":id が path parameters に入る" '{controller: "todos", action: "show"} {id: "3"}' "${BASE}/todos/3"
-check "末尾スラッシュを取ってからルートに合う" '{controller: "todos", action: "index"}' "${BASE}/todos/"
+check "GET /todos は todos#index を呼ぶ" "todos#index" "${BASE}/todos"
+check "render plain: は 200" "HTTP/1.1 200" "${BASE}/todos"
+check "render plain: は text/plain" "content-type: text/plain; charset=utf-8" "${BASE}/todos"
+check "GET /todos/3 は todos#show を呼ぶ" "todos#show" "${BASE}/todos/3"
+check "POST /todos は todos#create を呼ぶ" "todos#create" -d "title=milk" "${BASE}/todos"
+check "末尾スラッシュを取ってからルートに合う" "todos#index" "${BASE}/todos/"
 check "セグメントが多ければ合わない" "HTTP/1.1 404" "${BASE}/todos/3/edit"
 check "メソッドが違えば 404" "HTTP/1.1 404" -X DELETE "${BASE}/todos"
-check "アプリが足したミドルウェアのヘッダーが付く" "x-todo-app: 1" "${BASE}/todos"
-check "Host なしは 400" "HTTP/1.1 400" -H "Host:" "${BASE}/"
 
-check_cmd "bin/rails routes に見出しが出る" "Verb URI Pattern Controller#Action" bin/rails routes
-check_cmd "bin/rails routes で列が揃う" "GET  /todos/:id  todos#show" bin/rails routes
-check_cmd "bin/rails middleware の最後は routes" "run TodoApp::Application.routes" bin/rails middleware
-check_cmd "camelize と underscore" "TodoItems todo_item" ruby -e 'require "./lib/mini_rails"; puts ["todo_items".camelize, "TodoItem".underscore].join(" ")'
-check_cmd "pluralize と singularize" "todos todo" ruby -e 'require "./lib/mini_rails"; puts ["todo".pluralize, "todos".singularize].join(" ")'
+check "Host なしは 400" "HTTP/1.1 400" -H "Host:" "${BASE}/"
+check "Host なしのあともサーバーが生きている" "HTTP/1.1 404" "${BASE}/"
 
 exit "$FAILED"

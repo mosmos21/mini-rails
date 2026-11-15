@@ -37,7 +37,8 @@ module MiniRails
           path_parameters = match.named_captures.transform_keys(&:to_sym)
           env["mini_rails.request.path_parameters"] = path_parameters
 
-          return [200, { "content-type" => "text/plain" }, ["#{route.defaults.inspect} #{path_parameters.inspect}"]]
+          controller = controller_class_for(route.defaults[:controller])
+          return controller.new.dispatch(route.defaults[:action], env)
         end
 
         raise RoutingError
@@ -47,6 +48,10 @@ module MiniRails
 
       def normalize_path(path)
         path == "/" ? path : path.sub(%r{/+\z}, "")
+      end
+
+      def controller_class_for(controller_name)
+        Object.const_get("#{controller_name.camelize}Controller")
       end
     end
   end
