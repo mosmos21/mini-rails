@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-require "erb"
 require "uri"
 
 module MiniRails
@@ -53,8 +52,19 @@ module MiniRails
         @response.body = plain
       else
         @response.headers["content-type"] = "text/html; charset=utf-8"
-        @response.body = ERB.new(File.read(template_path)).result(binding)
+        content = render_template(template_path)
+        @response.body = layout_path ? render_template(layout_path) { content } : content
       end
+    end
+
+    def render_template(path)
+      SafeBuffer.new(Template.new(File.read(path)).result(binding))
+    end
+
+    def layout_path
+      [controller_path, "application"]
+        .map { File.join(views_path, "layouts", "#{it}.html.erb") }
+        .find { File.exist?(it) }
     end
 
     def views_path

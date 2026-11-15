@@ -6,6 +6,8 @@ require_relative "mini_rails/application"
 require_relative "mini_rails/middleware/logger"
 require_relative "mini_rails/middleware/show_exceptions"
 require_relative "mini_rails/routing/route_set"
+require_relative "mini_rails/safe_buffer"
+require_relative "mini_rails/template"
 require_relative "mini_rails/controller"
 require_relative "mini_rails/response"
 
