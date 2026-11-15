@@ -15,6 +15,10 @@ module MiniRails
           @defaults = { controller:, action: }
         end
 
+        def to
+          "#{defaults[:controller]}##{defaults[:action]}"
+        end
+
         def match(env)
           return if env["REQUEST_METHOD"] != @http_method
 

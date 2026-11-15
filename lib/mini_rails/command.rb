@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative "inflector"
+require_relative "core_ext/string/inflections"
 require_relative "command/base"
 
 module MiniRails

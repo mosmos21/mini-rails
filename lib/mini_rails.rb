@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative "mini_rails/inflector"
+require_relative "mini_rails/core_ext/string/inflections"
 require_relative "mini_rails/application"
 require_relative "mini_rails/middleware/logger"
 require_relative "mini_rails/middleware/show_exceptions"

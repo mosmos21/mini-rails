@@ -4,7 +4,7 @@ module MiniRails
   module Command
     class Base
       def self.namespace
-        name.split("::").last.delete_suffix("Command").downcase
+        name.split("::").last.delete_suffix("Command").underscore
       end
 
       def self.perform(args)

@@ -7,6 +7,8 @@ module MiniRails
     class RouteSet
       class RoutingError < StandardError; end
 
+      include Enumerable
+
       def initialize
         @routes = []
       end
@@ -19,6 +21,10 @@ module MiniRails
 
       def add_route(mapping)
         @routes << mapping
+      end
+
+      def each(&block)
+        @routes.each(&block)
       end
 
       def call(env)
