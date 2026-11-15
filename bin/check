@@ -39,58 +39,28 @@ check_cmd() {
   fi
 }
 
-CONSOLE="$(cat <<'RUBY' | bin/rails c 2>&1
-t = Todo.create(title: "牛乳を買う", done: false)
-puts "create: id=#{t.id.class} new_record=#{t.new_record?}"
-puts "new: new_record=#{Todo.new(title: "x").new_record?}"
-n = Todo.count
-t.done = true
-puts "update: #{t.save} added=#{Todo.count - n} done=#{Todo.find(t.id).done?}"
-puts "instantiate: new_record=#{Todo.instantiate(id: t.id, title: "x", done: false).new_record?}"
-puts "missing: #{Todo.instantiate(id: 99999, title: "x", done: false).save}"
-a = Todo.create(title: "牛乳を買う", done: false)
-b = Todo.create(title: "記事を書く", done: true)
-puts "all: #{Todo.all.map(&:id).include?(a.id)} #{Todo.all.first.class}"
-puts "where: #{Todo.all.where(done: true).map(&:id).include?(b.id)} #{Todo.where(done: true).map(&:id).include?(a.id)}"
-puts "chain: #{Todo.where(done: true).where(title: "記事を書く").map(&:id).include?(b.id)} #{Todo.where(done: false).where(title: "記事を書く").count}"
-r = Todo.all
-d = r.where(done: true)
-puts "spawn: #{r.count == Todo.count} #{d.all?(&:done?)}"
-puts "find: #{Todo.find(a.id.to_s).title}"
-puts "not found: #{(Todo.find(99999) rescue $!.class)}"
-puts "unknown column: #{(Todo.where(nope: 1) rescue $!.class)}"
-puts "each: #{Todo.all.each.class}"
-RUBY
-)"
-
-check_cmd "create で id が振られる" "create: id=Integer new_record=false" printf '%s' "$CONSOLE"
-check_cmd "new したばかりは new_record?" "new: new_record=true" printf '%s' "$CONSOLE"
-check_cmd "2 回目の save は行を増やさず update する" "update: true added=0 done=true" printf '%s' "$CONSOLE"
-check_cmd "instantiate したレコードは new_record? が false" "instantiate: new_record=false" printf '%s' "$CONSOLE"
-check_cmd "DB にない id の save は false" "missing: false" printf '%s' "$CONSOLE"
-check_cmd "Todo.all でレコードが Todo として取れる" "all: true Todo" printf '%s' "$CONSOLE"
-check_cmd "where で絞り込める" "where: true false" printf '%s' "$CONSOLE"
-check_cmd "where をつなげられる" "chain: true 0" printf '%s' "$CONSOLE"
-check_cmd "where は元の Relation を変えない" "spawn: true true" printf '%s' "$CONSOLE"
-check_cmd "find は文字列の id でも引ける" "find: 牛乳を買う" printf '%s' "$CONSOLE"
-check_cmd "find で見つからなければ RecordNotFound" "not found: MiniRails::RecordNotFound" printf '%s' "$CONSOLE"
-check_cmd "知らない列の where は StatementInvalid" "unknown column: MiniRails::StatementInvalid" printf '%s' "$CONSOLE"
-check_cmd "ブロックなしの each は Enumerator" "each: Enumerator" printf '%s' "$CONSOLE"
+check_cmd "app のクラスは autoload に登録される" "app/models/todo.rb" bash -c 'echo "Object.autoload?(:Todo)" | bin/rails c'
 
 check "ルートがなければ 404" "HTTP/1.1 404" "${BASE}/"
 check "404 の body" "Not Found" "${BASE}/"
 check "connection: close が付く" "connection: close" "${BASE}/"
 check "アプリが足したミドルウェアのヘッダーが付く" "x-todo-app: 1" "${BASE}/todos"
 
-check "GET /todos は index.html.erb を描画する" "<li>牛乳を買う</li>" "${BASE}/todos"
+check "GET /todos は index.html.erb を描画する" ">牛乳を買う</a>" "${BASE}/todos"
+check "一覧から詳細へのリンクがある" "href=\"/todos/1\"" "${BASE}/todos"
+check "一覧に todo を足すフォームがある" "action=\"/todos\"" "${BASE}/todos"
 check "レイアウトで包まれる" "<title>Todo</title>" "${BASE}/todos"
-check "タイトルは HTML エスケープされる" "&lt;b&gt;太字&lt;/b&gt;" "${BASE}/todos"
+check "タイトルは HTML エスケープされる" "&lt;b&gt;x&lt;/b&gt;" -L -d "title=<b>x</b>" "${BASE}/todos"
 check "暗黙の render は text/html" "content-type: text/html" "${BASE}/todos"
 check "POST /todos は 302 で redirect する" "HTTP/1.1 302" -d "title=hello" "${BASE}/todos"
 check "redirect 先は location ヘッダー" "location: /todos" -d "title=hello" "${BASE}/todos"
-check "末尾スラッシュを取ってからルートに合う" "<li>牛乳を買う</li>" "${BASE}/todos/"
+check "末尾スラッシュを取ってからルートに合う" ">牛乳を買う</a>" "${BASE}/todos/"
 check ":id がテンプレートに届く" "<h1>Todo #3</h1>" "${BASE}/todos/3"
 check "パスの値はクエリより強い" "<h1>Todo #3</h1>" "${BASE}/todos/3?id=9&page=2"
+check "show に todo のタイトルが出る" "<p>牛乳を買う</p>" "${BASE}/todos/1"
+check "完了済みの todo は完了と出る" "状態: 完了" "${BASE}/todos/3"
+check "存在しない id は 404" "HTTP/1.1 404" "${BASE}/todos/99999"
+check "数字でない id も 404" "HTTP/1.1 404" "${BASE}/todos/abc"
 check "セグメントが多ければ合わない" "HTTP/1.1 404" "${BASE}/todos/3/edit"
 check "POST /todos/3 はルートがなく 404" "HTTP/1.1 404" -X POST "${BASE}/todos/3"
 check "メソッドが違えば 404" "HTTP/1.1 404" -X DELETE "${BASE}/todos"

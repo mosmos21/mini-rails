@@ -40,6 +40,9 @@ module MiniRails
     end
 
     def initialize!
+      %w[controllers models].each { MiniRails.autoloader.push_dir(File.join(self.class.root, "app", it)) }
+      MiniRails.autoloader.setup
+
       load File.join(self.class.root, "config", "routes.rb")
       @app = self.class.config.middleware.build(routes)
 

@@ -1,2 +1,4 @@
-<h1>Todo #<%= @id %></h1>
+<h1>Todo #<%= @todo.id %></h1>
+<p><%= @todo.title %></p>
+<p>状態: <%= @todo.done? ? "完了" : "未完了" %></p>
 <p><a href="/todos">一覧に戻る</a></p>

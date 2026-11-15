@@ -2,6 +2,7 @@
 
 require_relative "mini_rails/inflector"
 require_relative "mini_rails/core_ext/string/inflections"
+require_relative "mini_rails/autoloader"
 require_relative "mini_rails/application"
 require_relative "mini_rails/middleware/logger"
 require_relative "mini_rails/middleware/show_exceptions"
@@ -25,5 +26,9 @@ module MiniRails
 
   def self.configuration
     application.class.config
+  end
+
+  def self.autoloader
+    @autoloader ||= Autoloader.new
   end
 end

@@ -1,6 +1,10 @@
 <h1>Todo 一覧</h1>
 <ul>
     <% @todos.each do |todo| %>
-        <li><%= todo %></li>
+        <li><a href="/todos/<%= todo.id %>"><%= todo.title %></a><% if todo.done? %>（完了）<% end %></li>
     <% end %>
 </ul>
+<form method="post" action="/todos">
+    <input type="text" name="title">
+    <button type="submit">追加</button>
+</form>
