@@ -40,6 +40,14 @@ module MiniRails
       @attribute_methods_generated = true
     end
 
+    def self.create(attributes = {})
+      new(attributes).tap(&:save)
+    end
+
+    def self.instantiate(attributes)
+      allocate.init_with_attributes(attributes)
+    end
+
     def initialize(attributes = {})
       init_with_attributes(attributes, true)
     end
@@ -66,6 +74,38 @@ module MiniRails
 
     def attributes
       self.class.columns.to_h { [it.name.to_sym, public_send(it.name)] }
+    end
+
+    def new_record?
+      @new_record
+    end
+
+    def save
+      create_or_update
+    end
+
+    private
+
+    def create_or_update
+      new_record? ? _create_record : _update_record
+    end
+
+    def _create_record
+      statement = Arel::Nodes::InsertStatement.new(self.class.table_name, attributes)
+      self.id = self.class.connection.insert(statement)
+      @new_record = false
+
+      true
+    end
+
+    def _update_record
+      statement = Arel::Nodes::UpdateStatement.new(
+        self.class.table_name,
+        attributes,
+        [Arel::Nodes::Equality.new(left: :id, right: id)]
+      )
+
+      self.class.connection.update(statement) == 1
     end
   end
 end

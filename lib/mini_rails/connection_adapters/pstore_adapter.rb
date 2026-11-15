@@ -44,6 +44,19 @@ module MiniRails
         end
       end
 
+      def update(statement)
+        @store.transaction do
+          name = statement.relation.to_s
+          table = find_table(name)
+          conditions = statement.wheres.map { build_condition(it) }
+
+          records = table.select { |_id, row| conditions.all? { it.call(row) } }
+          records.each { |id, row| table[id] = row.merge(statement.values) }
+
+          records.size
+        end
+      end
+
       def select_all(statement)
         @store.transaction(true) do
           table = find_table(statement.relation.to_s)

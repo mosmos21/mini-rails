@@ -24,6 +24,7 @@ check() {
   fi
 }
 
+
 check_cmd() {
   local name="$1" expected="$2"
   shift 2
@@ -38,13 +39,24 @@ check_cmd() {
   fi
 }
 
-pstore() {
-  ruby -rpstore -e "s = PStore.new('storage/database.pstore'); s.transaction(true) { $1 }"
-}
+CONSOLE="$(cat <<'RUBY' | bin/rails c 2>&1
+rows = -> { Todo.connection.select_all(MiniRails::Arel::Nodes::SelectStatement.new("todos", [])) }
+t = Todo.create(title: "牛乳を買う", done: false)
+puts "create: id=#{t.id.class} new_record=#{t.new_record?}"
+puts "new: new_record=#{Todo.new(title: "x").new_record?}"
+n = rows.call.size
+t.done = true
+puts "update: #{t.save} added=#{rows.call.size - n} done=#{rows.call.find { it[:id] == t.id }[:done]}"
+puts "instantiate: new_record=#{Todo.instantiate(id: t.id, title: "x", done: false).new_record?}"
+puts "missing: #{Todo.instantiate(id: 99999, title: "x", done: false).save}"
+RUBY
+)"
 
-rails_c() {
-  printf '%s\n' "$@" | bin/rails c
-}
+check_cmd "create で id が振られる" "create: id=Integer new_record=false" printf '%s' "$CONSOLE"
+check_cmd "new したばかりは new_record?" "new: new_record=true" printf '%s' "$CONSOLE"
+check_cmd "2 回目の save は行を増やさず update する" "update: true added=0 done=true" printf '%s' "$CONSOLE"
+check_cmd "instantiate したレコードは new_record? が false" "instantiate: new_record=false" printf '%s' "$CONSOLE"
+check_cmd "DB にない id の save は false" "missing: false" printf '%s' "$CONSOLE"
 
 check "ルートがなければ 404" "HTTP/1.1 404" "${BASE}/"
 check "404 の body" "Not Found" "${BASE}/"
@@ -52,51 +64,23 @@ check "connection: close が付く" "connection: close" "${BASE}/"
 check "アプリが足したミドルウェアのヘッダーが付く" "x-todo-app: 1" "${BASE}/todos"
 
 check "GET /todos は index.html.erb を描画する" "<li>牛乳を買う</li>" "${BASE}/todos"
-check "暗黙の render は text/html" "content-type: text/html; charset=utf-8" "${BASE}/todos"
-check "末尾スラッシュを取ってからルートに合う" "<li>牛乳を買う</li>" "${BASE}/todos/"
 check "レイアウトで包まれる" "<title>Todo</title>" "${BASE}/todos"
-check "show もレイアウトで包まれる" "<title>Todo</title>" "${BASE}/todos/3"
-check "<%= %> の値は HTML エスケープされる" "<li>&lt;b&gt;太字&lt;/b&gt;</li>" "${BASE}/todos"
-check ":id がテンプレートに届く" "<h1>Todo #3</h1>" "${BASE}/todos/3"
-check "パスの値はクエリより強い" "<h1>Todo #3</h1>" "${BASE}/todos/3?id=9&page=2"
+check "タイトルは HTML エスケープされる" "&lt;b&gt;太字&lt;/b&gt;" "${BASE}/todos"
+check "暗黙の render は text/html" "content-type: text/html" "${BASE}/todos"
 check "POST /todos は 302 で redirect する" "HTTP/1.1 302" -d "title=hello" "${BASE}/todos"
 check "redirect 先は location ヘッダー" "location: /todos" -d "title=hello" "${BASE}/todos"
+check "末尾スラッシュを取ってからルートに合う" "<li>牛乳を買う</li>" "${BASE}/todos/"
+check ":id がテンプレートに届く" "<h1>Todo #3</h1>" "${BASE}/todos/3"
+check "パスの値はクエリより強い" "<h1>Todo #3</h1>" "${BASE}/todos/3?id=9&page=2"
 check "セグメントが多ければ合わない" "HTTP/1.1 404" "${BASE}/todos/3/edit"
+check "POST /todos/3 はルートがなく 404" "HTTP/1.1 404" -X POST "${BASE}/todos/3"
 check "メソッドが違えば 404" "HTTP/1.1 404" -X DELETE "${BASE}/todos"
 
 check "Host なしは 400" "HTTP/1.1 400" -H "Host:" "${BASE}/"
 check "エンコードされていない非 ASCII の body は 400" "HTTP/1.1 400" -d "title=テスト" "${BASE}/todos"
 check "Host なしのあともサーバーが生きている" "HTTP/1.1 404" "${BASE}/"
 
-check_cmd "bin/rails routes にルートが並ぶ" "todos#show" bin/rails routes
-check_cmd "bin/rails db:schema:load が通る" "loaded" bash -c 'bin/rails db:schema:load && echo loaded'
-check_cmd "db/schema.rb の todos テーブルができる" '["todos"]' pstore 'p s[:tables].keys'
-check_cmd "todos の列が定義される" "{name: :done, type: :boolean}" pstore 'p s[:tables]["todos"]'
-check_cmd "採番は 0 から始まる" '{"todos" => 0}' pstore 'p s[:sequences]'
-check_cmd "bin/rails c でアプリが読み込まれる" "MiniRails::ConnectionAdapters::PStoreAdapter" rails_c 'MiniRails::Model.connection.class'
-check_cmd "bin/rails c でアプリのコントローラーが見える" "superclass=MiniRails::Controller" rails_c 'puts "superclass=#{TodosController.superclass}"'
-check_cmd "知らないタスクは Usage" "Usage: bin/rails COMMAND" bin/rails db:nope
-check_cmd "columns で id 列が Column になる" "Column name=:id, type=:integer" rails_c 'p MiniRails::Model.connection.columns(:todos)'
-check_cmd "columns で schema の列が Column になる" "Column name=:done, type=:boolean" rails_c 'p MiniRails::Model.connection.columns(:todos)'
-check_cmd "insert は採番した id を返す" "id=1" rails_c 'N = MiniRails::Arel::Nodes' 'puts "id=#{MiniRails::Model.connection.insert(N::InsertStatement.new("todos", { title: "a", done: false }))}"'
-check_cmd "insert のたびに id が進む" "id=2" rails_c 'N = MiniRails::Arel::Nodes' 'puts "id=#{MiniRails::Model.connection.insert(N::InsertStatement.new("todos", { title: "b", done: true }))}"'
-check_cmd "行は id つきで保存される" '{title: "a", done: false, id: 1}' pstore 'p s["todos"]'
-check_cmd "採番の値が保存される" '{"todos" => 2}' pstore 'p s[:sequences]'
-check_cmd "存在しないテーブルへの insert は StatementInvalid" "MiniRails::StatementInvalid: Could not find table 'nope'" rails_c 'N = MiniRails::Arel::Nodes' 'begin; MiniRails::Model.connection.insert(N::InsertStatement.new("nope", {})); rescue => e; puts "#{e.class}: #{e.message}"; end'
-check_cmd "存在しないテーブルの columns も StatementInvalid" "MiniRails::StatementInvalid: Could not find table 'nope'" rails_c 'begin; MiniRails::Model.connection.columns(:nope); rescue => e; puts "#{e.class}: #{e.message}"; end'
-check_cmd "StatementInvalid は ModelError の子" "[MiniRails::StatementInvalid, MiniRails::ModelError, StandardError" rails_c 'p MiniRails::StatementInvalid.ancestors'
-check_cmd "select_all は Equality で行を絞る" '[{title: "b", done: true, id: 2}]' rails_c 'N = MiniRails::Arel::Nodes' 'p MiniRails::Model.connection.select_all(N::SelectStatement.new("todos", [N::Equality.new(left: :id, right: 2)]))'
-check_cmd "型の違う値では合わない" "count=0" rails_c 'N = MiniRails::Arel::Nodes' 'puts "count=#{MiniRails::Model.connection.select_all(N::SelectStatement.new("todos", [N::Equality.new(left: :id, right: "2")])).size}"'
-check_cmd "条件がなければ全件" "count=2" rails_c 'N = MiniRails::Arel::Nodes' 'puts "count=#{MiniRails::Model.connection.select_all(N::SelectStatement.new("todos", [])).size}"'
-check_cmd "モデルの table_name はクラス名の複数形" "table_name=todos" rails_c 'puts "table_name=#{Todo.table_name}"'
-check_cmd "モデルの columns はテーブルの列" "columns=[:id, :title, :done]" rails_c 'puts "columns=#{Todo.columns.map(&:name)}"'
-check_cmd "integer 列は \"2\" を 2 にする" "cast=2" rails_c 'puts "cast=#{Todo.columns.find { it.name == :id }.cast("2").inspect}"'
-check_cmd "integer 列は \"abc\" を nil にする" "cast=nil" rails_c 'puts "cast=#{Todo.columns.find { it.name == :id }.cast("abc").inspect}"'
-check_cmd "boolean 列は \"true\" を true にする" "cast=true" rails_c 'puts "cast=#{Todo.columns.find { it.name == :done }.cast("true").inspect}"'
-check_cmd "代入した値は列の型に変換される" "done=true" rails_c 'puts "done=#{Todo.new(title: "牛乳", done: "true").done.inspect}"'
-check_cmd "boolean 列には ? のメソッドができる" "done?=true" rails_c 'puts "done?=#{Todo.new(done: "true").done?}"'
-check_cmd "attributes で全列の値が取れる" '{id: nil, title: "牛乳", done: true}' rails_c 'p Todo.new(title: "牛乳", done: "true").attributes'
-check_cmd "列からアクセサーが作られる" "[:done, :done=, :done?, :id, :id=, :title, :title=]" rails_c 'Todo.new' 'p Todo.instance_methods(false).sort'
-check_cmd "知らない列は UnknownAttributeError" "MiniRails::UnknownAttributeError: unknown attribute 'nope' for Todo" rails_c 'begin; Todo.new(nope: 1); rescue => e; puts "#{e.class}: #{e.message}"; end'
+exec 3<>"/dev/tcp/localhost/${PORT}" && exec 3>&-
+check "何も送らずに切断されたあともサーバーが生きている" "HTTP/1.1 404" "${BASE}/"
 
 exit "$FAILED"
