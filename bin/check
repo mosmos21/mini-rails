@@ -39,7 +39,20 @@ check_cmd() {
   fi
 }
 
-check_cmd "app のクラスは autoload に登録される" "app/models/todo.rb" bash -c 'echo "Object.autoload?(:Todo)" | bin/rails c'
+CONSOLE="$(cat <<'RUBY' | bin/rails c 2>&1
+puts "tasks: #{Todo.find(1).tasks.map(&:title).join(",")}"
+puts "none: #{Todo.find(3).tasks.count}"
+puts "relation: #{Todo.find(1).tasks.class}"
+puts "reflection: #{Todo.reflections[:tasks].klass} #{Todo.reflections[:tasks].foreign_key}"
+puts "integer: #{Task.new(todo_id: "2").todo_id.inspect}"
+RUBY
+)"
+
+check_cmd "has_many で todo のタスクが取れる" "tasks: 牛乳を選ぶ,レジに並ぶ" printf '%s' "$CONSOLE"
+check_cmd "タスクがなければ 0 件" "none: 0" printf '%s' "$CONSOLE"
+check_cmd "todo.tasks は Relation" "relation: MiniRails::Relation" printf '%s' "$CONSOLE"
+check_cmd "Reflection がクラスと外部キーを決める" "reflection: Task todo_id" printf '%s' "$CONSOLE"
+check_cmd "integer の列は数値に変換される" "integer: 2" printf '%s' "$CONSOLE"
 
 check "ルートがなければ 404" "HTTP/1.1 404" "${BASE}/"
 check "404 の body" "Not Found" "${BASE}/"

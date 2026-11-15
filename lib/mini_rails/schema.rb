@@ -14,6 +14,10 @@ module MiniRails
         block.call(self) if block_given?
       end
 
+      def integer(name)
+        @columns << ColumnDefinition.new(name:, type: :integer)
+      end
+
       def string(name)
         @columns << ColumnDefinition.new(name:, type: :string)
       end

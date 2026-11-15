@@ -46,6 +46,19 @@ module MiniRails
       @attribute_methods_generated = true
     end
 
+    def self.reflections
+      @reflections ||= {}
+    end
+
+    def self.has_many(name)
+      reflection = Reflection::HasManyReflection.new(name, self)
+      reflections[name] = reflection
+
+      define_method(name) do
+        reflection.klass.where(reflection.foreign_key => id)
+      end
+    end
+
     def self.all
       Relation.new(self)
     end

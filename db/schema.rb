@@ -5,4 +5,9 @@ MiniRails::Schema.define do
     t.string :title
     t.boolean :done
   end
+
+  create_table :tasks do |t|
+    t.integer :todo_id
+    t.string :title
+  end
 end
