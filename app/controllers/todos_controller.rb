@@ -2,14 +2,14 @@
 
 class TodosController < MiniRails::Controller
   def index
-    render plain: "todos#index"
+    @todos = ["牛乳を買う", "Rack の SPEC を読み直す", "Router の記事を書く"]
   end
 
   def show
-    render plain: "todos#show"
+    @id = params[:id]
   end
 
   def create
-    render plain: "todos#create"
+    redirect_to "/todos"
   end
 end
