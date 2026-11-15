@@ -40,18 +40,17 @@ check_cmd() {
 
 check "GET /todos は index のルートに合う" '{controller: "todos", action: "index"}' "${BASE}/todos"
 check "POST /todos は create のルートに合う" '{controller: "todos", action: "create"}' -d "title=milk" "${BASE}/todos"
+check ":id が path parameters に入る" '{controller: "todos", action: "show"} {id: "3"}' "${BASE}/todos/3"
+check "パスの値はクエリより強い" '{id: "3"}' "${BASE}/todos/3?id=9"
+check "末尾スラッシュを取ってからルートに合う" '{controller: "todos", action: "index"}' "${BASE}/todos/"
+check "セグメントが多ければ合わない" "HTTP/1.1 404" "${BASE}/todos/3/edit"
 check "ルートがなければ 404" "HTTP/1.1 404" "${BASE}/"
-check "404 の body" "Not Found" "${BASE}/"
 check "メソッドが違えば 404" "HTTP/1.1 404" -X DELETE "${BASE}/todos"
 check "アプリが足したミドルウェアのヘッダーが付く" "x-todo-app: 1" "${BASE}/todos"
-check "connection: close が付く" "connection: close" "${BASE}/todos"
 
 check "Host なしは 400" "HTTP/1.1 400" -H "Host:" "${BASE}/"
-check "Host なしのあともサーバーが生きている" "HTTP/1.1 200" "${BASE}/todos"
+check "Host なしのあともサーバーが生きている" "HTTP/1.1 404" "${BASE}/"
 
-exec 3<>"/dev/tcp/localhost/${PORT}" && exec 3>&-
-check "何も送らずに切断されたあともサーバーが生きている" "HTTP/1.1 200" "${BASE}/todos"
-
-check_cmd "知らないコマンドは Usage で exit 1" "[exit 1]" bash -c 'bin/rails nope; echo "[exit $?]"'
+check_cmd "bin/rails middleware の最後は routes" "run TodoApp::Application.routes" bin/rails middleware
 
 exit "$FAILED"

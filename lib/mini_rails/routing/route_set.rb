@@ -5,6 +5,8 @@ require_relative "mapper"
 module MiniRails
   module Routing
     class RouteSet
+      class RoutingError < StandardError; end
+
       def initialize
         @routes = []
       end
@@ -20,10 +22,25 @@ module MiniRails
       end
 
       def call(env)
-        route = @routes.find { it.http_method == env["REQUEST_METHOD"] && it.path == env["PATH_INFO"] }
-        return [404, { "content-type" => "text/plain" }, ["Not Found"]] unless route
+        env["PATH_INFO"] = normalize_path(env["PATH_INFO"])
 
-        [200, { "content-type" => "text/plain" }, [route.defaults.inspect]]
+        @routes.each do |route|
+          match = route.match(env)
+          next unless match
+
+          path_parameters = match.named_captures.transform_keys(&:to_sym)
+          env["mini_rails.request.path_parameters"] = path_parameters
+
+          return [200, { "content-type" => "text/plain" }, ["#{route.defaults.inspect} #{path_parameters.inspect}"]]
+        end
+
+        raise RoutingError
+      end
+
+      private
+
+      def normalize_path(path)
+        path == "/" ? path : path.sub(%r{/+\z}, "")
       end
     end
   end

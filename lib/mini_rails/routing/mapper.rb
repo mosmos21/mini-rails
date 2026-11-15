@@ -4,14 +4,31 @@ module MiniRails
   module Routing
     class Mapper
       class Mapping
-        attr_reader :http_method, :path, :defaults
+        attr_reader :http_method, :path, :path_regexp, :defaults
 
         def initialize(http_method:, path:, to:)
           @http_method = http_method
           @path = path
+          @path_regexp = build_path_regexp(@path)
 
           controller, action = to.split("#")
           @defaults = { controller:, action: }
+        end
+
+        def match(env)
+          return if env["REQUEST_METHOD"] != @http_method
+
+          @path_regexp.match(env["PATH_INFO"])
+        end
+
+        private
+
+        def build_path_regexp(path)
+          pattern = path.split("/")
+                        .map { it.start_with?(":") ? "(?<#{it[1..]}>[^\/]+)" : it }
+                        .join("\/")
+
+          /\A#{pattern}\z/
         end
       end
 

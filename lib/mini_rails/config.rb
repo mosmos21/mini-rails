@@ -7,6 +7,7 @@ module MiniRails
     def middleware
       @middleware ||= MiddlewareStack.new do
         use Middleware::Logger
+        use Middleware::ShowExceptions
       end
     end
   end
