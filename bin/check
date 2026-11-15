@@ -24,16 +24,33 @@ check() {
   fi
 }
 
+check_cmd() {
+  local name="$1" expected="$2"
+  shift 2
+  local output
+  output="$("$@" 2>&1)"
+  if printf '%s' "$output" | grep -qF -- "$expected"; then
+    echo "OK  ${name}"
+  else
+    echo "NG  ${name}（期待: ${expected}）"
+    printf '%s\n' "$output" | sed 's/^/    /'
+    FAILED=1
+  fi
+}
+
 check "GET に 200 が返る" "HTTP/1.1 200" "${BASE}/todos"
-check "本文にパスが入る" "Hello, /todos" "${BASE}/todos"
+check "アプリのクラス名が本文に入る" "Hello from TodoApp::Application" "${BASE}/todos"
+check "どのパスでも同じアプリが応える" "Hello from TodoApp::Application" "${BASE}/"
 check "config.ru の use で積んだミドルウェアのヘッダーが付く" "x-todo-app: 1" "${BASE}/todos"
 check "connection: close が付く" "connection: close" "${BASE}/todos"
-check "POST にもミドルウェアのヘッダーが付く" "x-todo-app: 1" -d "title=milk" "${BASE}/todos"
+check "POST にも応える" "Hello from TodoApp::Application" -d "title=milk" "${BASE}/todos"
 
 check "Host なしは 400" "HTTP/1.1 400" -H "Host:" "${BASE}/"
 check "Host なしのあともサーバーが生きている" "HTTP/1.1 200" "${BASE}/todos"
 
 exec 3<>"/dev/tcp/localhost/${PORT}" && exec 3>&-
 check "何も送らずに切断されたあともサーバーが生きている" "HTTP/1.1 200" "${BASE}/todos"
+
+check_cmd "root は config.ru のあるディレクトリー" "\"$(pwd -P)\"" ruby -e 'require "./config/application"; p TodoApp::Application.root'
 
 exit "$FAILED"

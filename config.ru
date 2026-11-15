@@ -1,4 +1,4 @@
-require_relative "lib/middleware/x_todo_app_header"
+require_relative "config/application"
 
 use TodoApp::Middleware::XTodoAppHeader
-run ->(env) { [200, { "content-type" => "text/plain" }, ["Hello, #{env["PATH_INFO"]}"]] }
+run MiniRails.application
