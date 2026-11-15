@@ -1,4 +1,18 @@
 <h1>Todo #<%= @todo.id %></h1>
 <p><%= @todo.title %></p>
 <p>状態: <%= @todo.done? ? "完了" : "未完了" %></p>
+<h2>タスク</h2>
+<% if @todo.tasks.count.zero? %>
+<p>タスクはありません</p>
+<% else %>
+<ul>
+    <% @todo.tasks.each do |task| %>
+        <li><%= task.title %></li>
+    <% end %>
+</ul>
+<% end %>
+<form method="post" action="/todos/<%= @todo.id %>/tasks">
+    <input type="text" name="title">
+    <button type="submit">追加</button>
+</form>
 <p><a href="/todos">一覧に戻る</a></p>

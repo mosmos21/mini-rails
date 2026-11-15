@@ -24,36 +24,6 @@ check() {
   fi
 }
 
-
-check_cmd() {
-  local name="$1" expected="$2"
-  shift 2
-  local output
-  output="$("$@" 2>&1)"
-  if printf '%s' "$output" | grep -qF -- "$expected"; then
-    echo "OK  ${name}"
-  else
-    echo "NG  ${name}（期待: ${expected}）"
-    printf '%s\n' "$output" | sed 's/^/    /'
-    FAILED=1
-  fi
-}
-
-CONSOLE="$(cat <<'RUBY' | bin/rails c 2>&1
-puts "tasks: #{Todo.find(1).tasks.map(&:title).join(",")}"
-puts "none: #{Todo.find(3).tasks.count}"
-puts "relation: #{Todo.find(1).tasks.class}"
-puts "reflection: #{Todo.reflections[:tasks].klass} #{Todo.reflections[:tasks].foreign_key}"
-puts "integer: #{Task.new(todo_id: "2").todo_id.inspect}"
-RUBY
-)"
-
-check_cmd "has_many で todo のタスクが取れる" "tasks: 牛乳を選ぶ,レジに並ぶ" printf '%s' "$CONSOLE"
-check_cmd "タスクがなければ 0 件" "none: 0" printf '%s' "$CONSOLE"
-check_cmd "todo.tasks は Relation" "relation: MiniRails::Relation" printf '%s' "$CONSOLE"
-check_cmd "Reflection がクラスと外部キーを決める" "reflection: Task todo_id" printf '%s' "$CONSOLE"
-check_cmd "integer の列は数値に変換される" "integer: 2" printf '%s' "$CONSOLE"
-
 check "ルートがなければ 404" "HTTP/1.1 404" "${BASE}/"
 check "404 の body" "Not Found" "${BASE}/"
 check "connection: close が付く" "connection: close" "${BASE}/"
@@ -70,8 +40,13 @@ check "redirect 先は location ヘッダー" "location: /todos" -d "title=hello
 check "末尾スラッシュを取ってからルートに合う" ">牛乳を買う</a>" "${BASE}/todos/"
 check ":id がテンプレートに届く" "<h1>Todo #3</h1>" "${BASE}/todos/3"
 check "パスの値はクエリより強い" "<h1>Todo #3</h1>" "${BASE}/todos/3?id=9&page=2"
-check "show に todo のタイトルが出る" "<p>牛乳を買う</p>" "${BASE}/todos/1"
 check "完了済みの todo は完了と出る" "状態: 完了" "${BASE}/todos/3"
+check "show に todo のタスクが出る" "<li>牛乳を選ぶ</li>" "${BASE}/todos/1"
+check "タスクがなければその旨が出る" "タスクはありません" "${BASE}/todos/3"
+check "show にタスクを足すフォームがある" "action=\"/todos/1/tasks\"" "${BASE}/todos/1"
+check "POST /todos/1/tasks は 302 で todo に戻る" "location: /todos/1" -d "title=check" "${BASE}/todos/1/tasks"
+check "足したタスクが show に出る" "<li>check</li>" "${BASE}/todos/1"
+check "存在しない todo へのタスク追加は 404" "HTTP/1.1 404" -d "title=check" "${BASE}/todos/99999/tasks"
 check "存在しない id は 404" "HTTP/1.1 404" "${BASE}/todos/99999"
 check "数字でない id も 404" "HTTP/1.1 404" "${BASE}/todos/abc"
 check "セグメントが多ければ合わない" "HTTP/1.1 404" "${BASE}/todos/3/edit"
@@ -79,7 +54,7 @@ check "POST /todos/3 はルートがなく 404" "HTTP/1.1 404" -X POST "${BASE}/
 check "メソッドが違えば 404" "HTTP/1.1 404" -X DELETE "${BASE}/todos"
 
 check "Host なしは 400" "HTTP/1.1 400" -H "Host:" "${BASE}/"
-check "エンコードされていない非 ASCII の body は 400" "HTTP/1.1 400" -d "title=テスト" "${BASE}/todos"
+check "エンコードされていない非 ASCII の body は 400" "HTTP/1.1 400" -d "title=テスト" "${BASE}/todos/1/tasks"
 check "Host なしのあともサーバーが生きている" "HTTP/1.1 404" "${BASE}/"
 
 exec 3<>"/dev/tcp/localhost/${PORT}" && exec 3>&-

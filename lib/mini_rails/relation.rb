@@ -49,5 +49,13 @@ module MiniRails
         @model.connection.select_all(statement).map { @model.instantiate(it) }
       end
     end
+
+    def create(attributes = {})
+      @model.create(scope_for_create.merge(attributes))
+    end
+
+    def scope_for_create
+      @wheres.to_h { [it.left, it.right] }
+    end
   end
 end
