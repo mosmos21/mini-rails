@@ -49,6 +49,10 @@ module MiniRails
         map_method("POST", path:, to:)
       end
 
+      def patch(path, to:)
+        map_method("PATCH", path:, to:)
+      end
+
       private
 
       def map_method(http_method, **options)

@@ -6,6 +6,7 @@ module MiniRails
   class Config
     def middleware
       @middleware ||= MiddlewareStack.new do
+        use Middleware::MethodOverride
         use Middleware::Logger
         use Middleware::ShowExceptions
       end

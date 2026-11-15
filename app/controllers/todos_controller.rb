@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 class TodosController < MiniRails::Controller
-  before_action :set_todo, only: [:show]
+  before_action :set_todo, only: [:show, :update]
 
   def index
     @todos = Todo.all
@@ -13,6 +13,13 @@ class TodosController < MiniRails::Controller
   def create
     Todo.create(title: params[:title], done: false)
     redirect_to "/todos"
+  end
+
+  def update
+    @todo.done = params[:done]
+    @todo.save
+
+    redirect_to "/todos/#{@todo.id}"
   end
 
   private

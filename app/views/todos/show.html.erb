@@ -1,6 +1,11 @@
 <h1>Todo #<%= @todo.id %></h1>
 <p><%= @todo.title %></p>
 <p>状態: <%= @todo.done? ? "完了" : "未完了" %></p>
+<form method="post" action="/todos/<%= @todo.id %>">
+    <input type="hidden" name="_method" value="patch">
+    <input type="hidden" name="done" value="<%= !@todo.done? %>">
+    <button type="submit"><%= @todo.done? ? "未完了に戻す" : "完了にする" %></button>
+</form>
 <h2>タスク</h2>
 <% if @todo.tasks.count.zero? %>
 <p>タスクはありません</p>
